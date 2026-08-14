@@ -116,9 +116,12 @@ header a { color:#4da3ff; text-decoration:none; }
     <div class="lrow"><span class="sw" style="background:#78909c66; border:1px solid #78909c"></span>
       <b>Серая заливка</b> — осмотр обзорный: дрон туда смотрел, но различимо только
       крупное (палатка, крупный след), либо масштаб кадра не удалось измерить.
-      Всё, что НЕ залито ни одним из трёх цветов, дрон за все дни не осматривал
-      (центр кадра туда не ложился). Метод — по центрам кадров с допуском 75 м,
-      поэтому оценка осторожная: края кадров в заливку не входят.</div>
+      Уровни вложены: детальный участок входит и в средний, и в обзорный слой —
+      ячейка красится лучшим из включённых уровней (включи один обзорный, чтобы
+      увидеть всю осмотренную площадь одним цветом). Всё, что НЕ залито,
+      дрон за все дни не осматривал (центр кадра туда не ложился). Метод —
+      по центрам кадров с допуском 75 м, оценка осторожная: края кадров
+      в заливку не входят.</div>
     <div class="lrow"><span class="sw" style="background:#ffd54f"></span>
       <b>Янтарные тонкие</b> — изолинии высоты через 50 м; подписи подстраиваются под
       экран: видимые линии 200 м подписаны всегда, на крупном зуме подписываются
@@ -275,35 +278,51 @@ if (D.slope) {
                  interactive:false}).addTo(slopeLayer);
 }
 
-// --- покрытие дрона по всем дням: три уровня детальности ---
-// Ячейки 30 м, куда хотя бы раз смотрел центр кадра (допуск 75 м); уровень —
-// по лучшему различимому предмету (порог 8 px). Считает analysis/coverage_map.py.
+// --- покрытие дрона по всем дням: три ВЛОЖЕННЫХ уровня детальности ---
+// Ячейки 30 м, куда хотя бы раз смотрел центр кадра (допуск 75 м); лучший
+// уровень ячейки — по минимальному различимому предмету (порог 8 px), считает
+// analysis/coverage_map.py. Слои вложены: «различим предмет от 20 см» ⇒
+// «различим предмет от 1 м» ⇒ «смотрели». Ячейка рисуется самым детальным
+// из включённых уровней, на который она тянет: включён один «обзорный» —
+// вся осмотренная площадь серым; включены все — каждая ячейка лучшим цветом.
 // отдельная панель под векторными слоями: заливка не перекрывает линии и точки
 map.createPane('cover');
 map.getPane('cover').style.zIndex = 350;
 const coverRenderer = L.canvas({padding:0.4, pane:'cover'});
-const COVER_TIERS = [
-  ['detail', '#00e676', c => `Осмотр: детальный — различим предмет от ${c.detail_cm} см (крышка, ботинок)`],
-  ['mid',    '#ffb300', c => `Осмотр: средний — различим предмет от ${c.mid_cm/100} м (рюкзак, человек)`],
-  ['over',   '#78909c', () => 'Осмотр: обзорный — только крупное (>1 м) или масштаб неизвестен'],
-];
-const coverLayers = [];   // [подпись, слой, [прямоугольники]]
+const COVER_TIERS = [];      // от детального к обзорному
+const coverCells = [];       // [i, j, лучший уровень 0/1/2]
+const coverGroup = L.layerGroup();
 let coverOpacity = 0.4;
+const coverOn = [true, true, true];
 if (D.cover) {
   const c = D.cover;
-  for (const [tier, color, title] of COVER_TIERS) {
-    const g = L.layerGroup(), rects = [];
-    for (const [i, j] of c.tiers[tier]) {
-      const r = L.rectangle(
-        [[c.lat0 + i*c.dlat, c.lon0 + j*c.dlon],
-         [c.lat0 + (i+1)*c.dlat, c.lon0 + (j+1)*c.dlon]],
-        {renderer:coverRenderer, pane:'cover', weight:0, fillColor:color,
-         fillOpacity:coverOpacity, interactive:false});
-      r.addTo(g); rects.push(r);
-    }
-    coverLayers.push([title(c), g, rects]);
+  const cum = [0, 0, 0];     // накопленная площадь уровня, ячеек
+  ['detail', 'mid', 'over'].forEach((tier, b) => {
+    for (const [i, j] of c.tiers[tier]) coverCells.push([i, j, b]);
+    for (let k = b; k < 3; k++) cum[k] += c.tiers[tier].length;
+  });
+  const km2 = k => (cum[k] * c.cell_m * c.cell_m / 1e6).toFixed(1);
+  COVER_TIERS.push(
+    ['#00e676', `Осмотр: детальный — различим предмет от ${c.detail_cm} см (крышка, ботинок) · ${km2(0)} км²`],
+    ['#ffb300', `Осмотр: средний — различим предмет от ${c.mid_cm/100} м (рюкзак, человек) · ${km2(1)} км²`],
+    ['#78909c', `Осмотр: обзорный — куда вообще смотрел центр кадра · ${km2(2)} км²`]);
+}
+function redrawCover() {
+  coverGroup.clearLayers();
+  if (!D.cover) return;
+  const c = D.cover;
+  for (const [i, j, b] of coverCells) {
+    let k = b;                              // ячейка тянет на уровни b..2
+    while (k < 3 && !coverOn[k]) k++;
+    if (k > 2) continue;
+    L.rectangle([[c.lat0 + i*c.dlat, c.lon0 + j*c.dlon],
+                 [c.lat0 + (i+1)*c.dlat, c.lon0 + (j+1)*c.dlon]],
+      {renderer:coverRenderer, pane:'cover', weight:0, fillColor:COVER_TIERS[k][0],
+       fillOpacity:coverOpacity, interactive:false}).addTo(coverGroup);
   }
 }
+coverGroup.addTo(map);
+redrawCover();
 
 // --- точки ---
 const KIND_TITLE = Object.fromEntries(D.kinds.map(k=>[k.id,k.title]));
@@ -406,7 +425,6 @@ const overlays = [
   ['Зоны (интереса / отметин)', zonesLayer, true],
   ['Слепое пятно склона', slopeLayer, true],
 ];
-for (const [title, layer] of coverLayers) overlays.push([title, layer, true]);
 const layersDiv = document.getElementById('layers');
 for (const [title, layer, on] of overlays) {
   if (on) layer.addTo(map);
@@ -418,7 +436,17 @@ for (const [title, layer, on] of overlays) {
   layersDiv.appendChild(el);
 }
 
-if (coverLayers.length) {
+// уровни осмотра — вложенные, чекбокс перерисовывает общий слой
+COVER_TIERS.forEach(([color, title], k) => {
+  const el = document.createElement('label');
+  el.className = 'lyr';
+  el.innerHTML = `<input type="checkbox" checked>
+    <span class="sw" style="flex:0 0 12px; height:12px; background:${color}"></span> ${title}`;
+  el.querySelector('input').onchange = e => { coverOn[k] = e.target.checked; redrawCover(); };
+  layersDiv.appendChild(el);
+});
+
+if (COVER_TIERS.length) {
   const cvBox = document.createElement('div');
   cvBox.innerHTML = `<label class="lyr" style="gap:6px">Плотность заливки осмотра:
     <input type="range" min="5" max="90" value="${coverOpacity*100}" style="flex:1; min-width:0">
@@ -427,8 +455,7 @@ if (coverLayers.length) {
   s.oninput = () => {
     coverOpacity = s.value / 100;
     pct.textContent = s.value + '%';
-    for (const [,, rects] of coverLayers)
-      for (const r of rects) r.setStyle({fillOpacity: coverOpacity});
+    redrawCover();
   };
   layersDiv.appendChild(cvBox);
 }
