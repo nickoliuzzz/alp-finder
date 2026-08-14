@@ -10,8 +10,12 @@
   .mark span { position: absolute; left: 28px; top: -2px; color: #ffd200;
                 font: bold 13px sans-serif; white-space: nowrap;
                 text-shadow: 0 0 4px #000, 0 0 4px #000; }
+  #orient { position: fixed; left: 10px; bottom: 10px; z-index: 10;
+           background: #000a; color: #d7dbe0; padding: 6px 10px;
+           border-radius: 6px; font: 12px/1.4 sans-serif; max-width: 340px; }
 </style></head><body>
 <div id="pano"></div>
+<div id="orient">Вид на склон «в лоб» с воздуха, с востока: верх — вверх по склону. Это не карта: север не вверху, расстояния не мерить.</div>
 <script src="https://cdn.jsdelivr.net/npm/openseadragon@4.1/build/openseadragon/openseadragon.min.js"></script>
 <script>
 const marks = [{"x": 2910.0, "y": 11210.2495, "label": "Рюкзак 4663м"}, {"x": 2935.919178614735, "y": 5340.933535134898, "label": "≈ Смятая ткань у рюкзака 14.08"}, {"x": 2762.2444631161175, "y": 5992.562887559001, "label": "≈ Ткань с белой полосой 14.08"}];

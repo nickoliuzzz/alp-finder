@@ -10,8 +10,12 @@
   .mark span { position: absolute; left: 28px; top: -2px; color: #ffd200;
                 font: bold 13px sans-serif; white-space: nowrap;
                 text-shadow: 0 0 4px #000, 0 0 4px #000; }
+  #orient { position: fixed; left: 10px; bottom: 10px; z-index: 10;
+           background: #000a; color: #d7dbe0; padding: 6px 10px;
+           border-radius: 6px; font: 12px/1.4 sans-serif; max-width: 340px; }
 </style></head><body>
 <div id="pano"></div>
+<div id="orient">Вид на склон «в лоб» с воздуха, с С-З: верх — вверх по склону (Ю-В), лево — С-В. Это не карта: север не вверху, расстояния не мерить.</div>
 <script src="https://cdn.jsdelivr.net/npm/openseadragon@4.1/build/openseadragon/openseadragon.min.js"></script>
 <script>
 const marks = [{"x": 68217.95274898, "y": 31979.01617294, "label": "Рюкзак 4663м"}, {"x": 75726.52707232018, "y": 97746.28472772129, "label": "Палка Komperdell 4529м"}, {"x": 77197.77370715818, "y": 97226.14719999624, "label": "Крышка 4531м"}, {"x": 68462.54699306196, "y": 30201.812856897242, "label": "≈ Смятая ткань у рюкзака 14.08"}, {"x": 68383.64440211753, "y": 30392.234219705926, "label": "≈ Ткань с белой полосой 14.08"}, {"x": 74131.0, "y": 104257.0, "label": "≈ Стакан 4552м"}, {"x": 80258.0, "y": 97687.0, "label": "≈ Спальник"}, {"x": 96112.0, "y": 102124.0, "label": "≈ Борозды U"}];
